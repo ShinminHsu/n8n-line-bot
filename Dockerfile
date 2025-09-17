@@ -12,5 +12,5 @@ COPY n8n_japan_receipt_ai_recognition_expense_sharing.json /tmp/workflow.json
 # 暴露端口 (Render 會自動偵測 PORT 環境變數)
 EXPOSE 5678
 
-# 啟動 n8n (使用完整路徑)
-CMD ["node", "/usr/local/lib/node_modules/n8n/bin/n8n", "start"]
+# 使用官方鏡像的默認啟動方式
+# 不需要指定 CMD，使用繼承的 ENTRYPOINT
