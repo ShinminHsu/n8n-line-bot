@@ -9,11 +9,13 @@ services:
         value: Asia/Taipei
       - key: TZ
         value: Asia/Taipei
-      - key: N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS
-        value: "true"
-      - key: N8N_RUNNERS_ENABLED
-        value: "true"
       - key: PORT
         value: "5678"
       - key: N8N_PORT
         value: "5678"
+      - key: LINE_CHANNEL_ACCESS_TOKEN
+        value: "YOUR_LINE_TOKEN_HERE"
+      - key: WEBHOOK_URL
+        value: https://n8n-line-bot-3qls.onrender.com
+      - key: DB_SQLITE_POOL_SIZE
+        value: "10"

@@ -1,0 +1,463 @@
+{
+  "name": "Line Bot Accounting",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "line-bot",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -96
+      ],
+      "id": "61e330af-4f6f-411c-b81d-fd219cd1e4f6",
+      "name": "Webhook",
+      "webhookId": "d3425643-c277-4041-a014-bf49bd5a65f2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c983d4d4-c390-4765-a181-cb6f62574808",
+              "leftValue": "={{ $json.body.events[0].message.type }}",
+              "rightValue": "image",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        -96
+      ],
+      "id": "b9a0e2f4-bbda-42a9-923c-73e498eb270a",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "url": "=https://api-data.line.me/v2/bot/message/{{$json.body.events[0].message.id}}/content ",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpBearerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        -96
+      ],
+      "id": "cda02dc4-3d57-4ebf-9305-d56582e4837e",
+      "name": "Get line image",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "5DF2DEZvtEnrcil2",
+          "name": "Bearer Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "請嚴格遵守以下規則進行收據資訊擷取與填寫：\n\n1. **品項（item）**：若收據上有多個品項，請將品項名稱用「逗號」分隔填入此欄位。\n2. **語言（lang）**：填寫收據使用的語言，如果是日文則為「jp」，如果是中文則是「zh」。\n3. **金額（amount）**：填寫收據上顯示的總金額（含稅）。\n\n4. **日期時間（datetime）**：\n    - 若圖片中有明確的記帳時間（例如：「2024年3月29日 11:44」），請將其轉換為「yyyy-MM-dd HH:mm:ss」格式。\n    - 若無法找到明確時間，請於備註欄標註「未提供時間」。\n\n5. **地點（place）**：填寫完整店名與地址（例如：「LAWSON 久が原一丁目店，東京都大田區久が原1-2-3」）。若地址不完整或未提供，至少填寫店名（例如：「LAWSON」）。\n\n6. **翻譯規則**：\n    - 所有內容請翻譯為繁體中文（例如：「カラアゲクン」翻譯為「炸雞塊」）。\n    - 若遇到特殊的日文品牌名（如：「クナイプ」、「きき湯」等非食品品牌），請保留其真實商品特性（例如沐浴鹽、泡湯包），避免誤譯為常見食品。\n\n6. **原始資料（raw_data）**：額外回傳一個欄位「原始資料」，內容為從圖片擷取的完整原始文字或數據，並提取金額，項目，地址和日期等資訊，提供後續AI審核使用。\n7. 如果未提供時間，使用現在時間 {{ $now.format(\"yyyy-MM-dd HH:mm:ss\") }}\n---\n\n請直接輸出 JSON，不要加上任何多餘的文字或符號，不要用 ```json 包起來。\n\n範例輸出：\n{\n  \"item\": \"來賓樓 碳泉水\",\n  \"lang\": \"jp\",\n  \"amount\": \"1000\",\n  \"datetime\": \"2024-03-29 11:44:00\",\n  \"place\": \"LAWSON 久が原一丁目店\",\n  \"raw_data\": \"カラアゲクン、ミネラルウォーター ¥1000 2024年3月29日 11:44 LAWSON 久が原一丁目店\"\n}",
+        "inputType": "binary",
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "85809a90-2462-4c15-b9d5-2ba2f5622d42",
+      "name": "Analyze image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MuggdRlCjG4Nw4OB",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $input.first().json.candidates[0].content.parts[0].text\n// 移除 ```json 與 ``` 標記\nraw = raw.replace(/```json\\n?/g, '').replace(/```/g, '').trim();\nreturn JSON.parse(raw);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "2ffc5efb-6771-412e-b5f5-13c0b350a67a",
+      "name": "Parse json output"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "106d4305-c5cc-404b-913e-893d83641ede",
+              "name": "item",
+              "value": "={{ $json.item }}",
+              "type": "string"
+            },
+            {
+              "id": "7493c2b6-64ea-474d-9fbd-7668bd0d2295",
+              "name": "amount",
+              "value": "={{ $json.amount }}",
+              "type": "number"
+            },
+            {
+              "id": "2069d3c1-dc4c-4c06-91fc-9f393195f42a",
+              "name": "place",
+              "value": "={{ $json.place }}",
+              "type": "string"
+            },
+            {
+              "id": "b003f17f-f291-46b6-a59c-9b7c9dd98a99",
+              "name": "datetime",
+              "value": "={{ $json.datetime }}",
+              "type": "string"
+            },
+            {
+              "id": "8c3b41a7-c2c4-4845-9ada-cfcd79ab76c9",
+              "name": "lang",
+              "value": "={{ $json.lang }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "03116e5b-47fe-4d4c-86d5-2c945526f32d",
+      "name": "取Line資料"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/reply",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{LineToken}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n\"replyToken\": \"{{ $('取Line資料').item.json.replyToken }}\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"辨識失敗，如果需要記帳請重新輸入或上傳\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1584,
+        -192
+      ],
+      "id": "679eae1e-b419-47de-b5b6-776ae96cdd17",
+      "name": "HTTP Request-Line Reply 辨識失敗",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1-6TOSROxfwigpYWRgV3USo8xXgbGqXHDFsc69ZDlVTM",
+          "mode": "list",
+          "cachedResultName": "n8n-圖片記帳-demo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-6TOSROxfwigpYWRgV3USo8xXgbGqXHDFsc69ZDlVTM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1154469382,
+          "mode": "list",
+          "cachedResultName": "expense",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-6TOSROxfwigpYWRgV3USo8xXgbGqXHDFsc69ZDlVTM/edit#gid=1154469382"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "item": "={{ $json.item }}",
+            "place": "={{ $json.place }}",
+            "id": "=",
+            "datetime": "={{ $json.datetime }}",
+            "amount": "={{ $json.amount }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "item",
+              "displayName": "item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "datetime",
+              "displayName": "datetime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "place",
+              "displayName": "place",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1840,
+        -64
+      ],
+      "id": "c4bc7908-328f-43d3-8bd0-6f6199556f34",
+      "name": "寫入記帳主資料_Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZZN9SJMSLi13dgMH",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4c6e231b-1081-4bce-a18d-d05de459d747",
+              "leftValue": "={{ $json.amount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "184ffa00-1c28-4f38-ad4b-897a84f99205",
+              "leftValue": "={{ $json.amount }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "notExists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1312,
+        -96
+      ],
+      "id": "fb74c509-6e2e-4e68-8ac7-409b7890e70c",
+      "name": "Check if the amount is null"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1600,
+        112
+      ],
+      "id": "3335f08b-05f7-4d6f-bb9f-784465d1b761",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZZN9SJMSLi13dgMH",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get line image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get line image": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Parse json output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse json output": {
+      "main": [
+        [
+          {
+            "node": "取Line資料",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "取Line資料": {
+      "main": [
+        [
+          {
+            "node": "Check if the amount is null",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if the amount is null": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request-Line Reply 辨識失敗",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "77a4db79-4d75-4abb-b231-83c2600ad4aa",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6ca32c8edc6693749acabcb1e17a425bf604ce58b2c58884de32f181a3da84fc"
+  },
+  "id": "bFpSGN6yKxwNIpqO",
+  "tags": []
+}
